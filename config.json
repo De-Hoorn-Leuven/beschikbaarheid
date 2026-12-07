@@ -1,0 +1,28 @@
+{
+  "tijdzone": "Europe/Brussels",
+  "maanden_vooruit": 18,
+  "speling_minuten": 120,
+  "dagdelen": [
+    { "id": "vm", "naam": "Voormiddag", "van": "09:00", "tot": "12:00" },
+    { "id": "lunch", "naam": "Lunch", "van": "12:00", "tot": "14:00" },
+    { "id": "nm", "naam": "Namiddag", "van": "14:00", "tot": "18:00" },
+    { "id": "avond", "naam": "Avond", "van": "18:00", "tot": "04:00" }
+  ],
+  "zalen": [
+    { "id": "brouw-machine", "naam": "Brouwzaal + Machinezaal", "mice_namen": ["Brouwzaal", "Machinezaal"] },
+    { "id": "king", "naam": "Skybox King", "mice_namen": ["Skybox King", "King"] },
+    { "id": "queen", "naam": "Skybox Queen", "mice_namen": ["Skybox Queen", "Queen"] },
+    { "id": "multifunk", "naam": "Multifunk", "mice_namen": ["Multifunk"] }
+  ],
+  "status": {
+    "negeren": ["aanvraag", "request", "geannuleerd", "cancelled", "canceled", "lost", "verloren"],
+    "optie": ["in optie", "optie", "option", "optie verlopen", "option expired", "option_expired", "expired option", "expired"],
+    "optie_verlopen": ["optie verlopen", "option expired", "option_expired", "expired option", "expired"],
+    "bezet": ["bevestigd", "confirmed", "afgerond", "finished", "completed", "closed", "invoiced"]
+  },
+  "hele_dag_kenmerk": "#heledag",
+  "links": {
+    "aanvragen": "https://www.dehoorn.eu/nl/feestzalen-leuven",
+    "email": "events@dehoorn.eu"
+  }
+}
