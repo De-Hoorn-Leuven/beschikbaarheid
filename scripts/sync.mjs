@@ -34,6 +34,7 @@ const dagMin = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)
 const hmMin = hm => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
 const wand = (d, hm) => dagMin(d) + hmMin(hm);
 const dagStr = m => new Date(m * 60000).toISOString().slice(0, 10);
+const uur = m => { const r = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(r / 60)).padStart(2, '0')}:${String(r % 60).padStart(2, '0')}`; };
 const plusDagen = (d, n) => dagStr(dagMin(d) + n * 1440);
 function plusMaanden(d, n) {
   const dt = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 + n, +d.slice(8, 10)));
@@ -205,7 +206,7 @@ for (const ev of ruweEvents) {
     if (!d.vak) { zonderTijd.push(ev); continue; }
     for (const id of d.zalen) {
       zaalNamen.add(cfg.zalen.find(z => z.id === id).naam);
-      bezettingen.push({ zaal: id, start: d.vak.start, eind: d.vak.eind, heleDag: heleDag || d.vak.heleDag, soort, evId: ev.id });
+      bezettingen.push({ zaal: id, start: d.vak.start, eind: d.vak.eind, heleDag: heleDag || d.vak.heleDag, soort, evId: ev.id, naam: tekst(eerste(ev, 'name', 'title')) || '(zonder naam)' });
     }
   }
   const info = () => ({
@@ -249,7 +250,7 @@ for (let d = vandaag; d <= tot; d = plusDagen(d, 1)) {
     const bevestigd = bezettingen.filter(b => b.zaal === z.id && b.soort === 'bezet' && b.start < dm + 1440 && b.eind > dm && dagStr(b.start) === d);
     for (let i = 0; i < bevestigd.length; i++) for (let j = i + 1; j < bevestigd.length; j++) {
       const a = bevestigd[i], b = bevestigd[j];
-      if (a.evId !== b.evId && a.start - speling < b.eind && a.eind + speling > b.start) conflicten.push({ datum: d, zaal: z.naam, events: [a.evId, b.evId] });
+      if (a.evId !== b.evId && a.start - speling < b.eind && a.eind + speling > b.start) conflicten.push({ datum: d, zaal: z.naam, events: [a, b].map(x => ({ id: x.evId ?? null, naam: x.naam, tijd: `${uur(x.start)}–${uur(x.eind)}` })) });
     }
   }
 }
