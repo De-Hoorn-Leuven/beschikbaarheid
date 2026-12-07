@@ -15,7 +15,7 @@
     { "id": "multifunk", "naam": "Multifunk", "mice_namen": ["Multifunk"] }
   ],
   "status": {
-    "negeren": ["aanvraag", "request", "geannuleerd", "cancelled", "canceled", "lost", "verloren"],
+    "negeren": ["aanvraag", "request", "unconfirmed", "geannuleerd", "cancelled", "canceled", "lost", "verloren"],
     "optie": ["in optie", "optie", "option", "optie verlopen", "option expired", "option_expired", "expired option", "expired"],
     "optie_verlopen": ["optie verlopen", "option expired", "option_expired", "expired option", "expired"],
     "bezet": ["bevestigd", "confirmed", "afgerond", "finished", "completed", "closed", "invoiced"]
