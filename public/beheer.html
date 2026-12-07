@@ -32,6 +32,10 @@ async function ontsleutel(env, ww) {
   return JSON.parse(new TextDecoder().decode(pt));
 }
 
+const evCel = e => e == null ? '–' : typeof e === 'object'
+  ? `${esc(e.naam)}<br><small class="stil">${esc(e.tijd)} · MICE-id ${esc(e.id)}</small>`
+  : `MICE-id ${esc(e)}`;
+
 function tabel(rijen, kolommen, leeg) {
   if (!rijen.length) return `<p class="stil">${leeg}</p>`;
   return `<div style="overflow-x:auto"><table class="tabel"><thead><tr>${kolommen.map(k => `<th>${k[0]}</th>`).join('')}</tr></thead><tbody>${rijen.map(r => `<tr>${kolommen.map(k => `<td>${k[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -55,7 +59,7 @@ function toon(b) {
   <section class="kaart">
     <h2>Mogelijke dubbele boekingen (${b.conflicten.length})</h2>
     <p class="stil">Twee bevestigde events in dezelfde zaal op dezelfde dag die elkaar raken (inclusief 2 uur speling).</p>
-    ${tabel(b.conflicten, [['Datum', r => datum(r.datum)], ['Zaal', r => esc(r.zaal)], ['MICE-ids', r => esc(r.events.join(' + '))]], 'Geen conflicten gevonden.')}
+    ${tabel(b.conflicten, [['Datum', r => datum(r.datum)], ['Zaal', r => esc(r.zaal)], ['Event 1', r => evCel(r.events[0])], ['Event 2', r => evCel(r.events[1])]], 'Geen conflicten gevonden.')}
   </section>
   <section class="kaart">
     <h2>Onbekende status (${b.onbekende_status.length})</h2>
