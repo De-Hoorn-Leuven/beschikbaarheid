@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Beheer · Beschikbaarheid De Hoorn</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body>
+<header class="kop"><div class="wrap"><p class="merk">De Hoorn · intern</p><h1>Beheer beschikbaarheid</h1><p class="intro">Deze gegevens zijn versleuteld en enkel leesbaar met het beheerwachtwoord.</p></div></header>
+<main class="wrap">
+  <form class="kaart" id="login">
+    <h2>Aanmelden</h2>
+    <p class="stil">Het wachtwoord staat als geheim <code>BEHEER_WACHTWOORD</code> in GitHub.</p>
+    <input type="password" id="ww" autocomplete="current-password" placeholder="Wachtwoord" required>
+    <button class="knop" type="submit">Openen</button>
+    <p id="fout" class="stil" style="color:#b3261e;margin-top:10px"></p>
+  </form>
+  <div id="inhoud" hidden></div>
+</main>
+<script>
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const datum = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '–';
+
+async function ontsleutel(env, ww) {
+  const basis = await crypto.subtle.importKey('raw', new TextEncoder().encode(ww), 'PBKDF2', false, ['deriveKey']);
+  const sleutel = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(env.salt), iterations: env.iteraties, hash: 'SHA-256' }, basis, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, sleutel, unb64(env.data));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+function tabel(rijen, kolommen, leeg) {
+  if (!rijen.length) return `<p class="stil">${leeg}</p>`;
+  return `<div style="overflow-x:auto"><table class="tabel"><thead><tr>${kolommen.map(k => `<th>${k[0]}</th>`).join('')}</tr></thead><tbody>${rijen.map(r => `<tr>${kolommen.map(k => `<td>${k[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+function toon(b) {
+  const bijg = new Date(b.bijgewerkt);
+  const vandaag = b.van;
+  const verlopen = b.verlopen_opties;
+  document.getElementById('inhoud').innerHTML = `
+  <section class="kaart">
+    <h2>Status</h2>
+    <p class="stil">Laatst opgehaald uit MICE op ${bijg.toLocaleString('nl-BE')} · ${b.aantal_events} events bekeken · kalender van ${datum(b.van)} t/m ${datum(b.tot)}.</p>
+    <p class="stil">Handmatig vernieuwen: GitHub → tabblad <b>Actions</b> → <b>Beschikbaarheid bijwerken</b> → <b>Run workflow</b>. <a href="./">Openbare kalender bekijken</a></p>
+  </section>
+  <section class="kaart">
+    <h2>Verlopen opties om op te volgen (${verlopen.length})</h2>
+    <p class="stil">Deze events staan op “Optie verlopen” en houden de zaal nog vast in de kalender.</p>
+    ${tabel(verlopen, [['Datum', r => datum(r.datum)], ['Event', r => esc(r.naam)], ['Klant', r => esc(r.klant)], ['Zaal', r => esc(r.zalen.join(', '))], ['MICE-id', r => esc(r.id)]], 'Geen verlopen opties. 🎉')}
+  </section>
+  <section class="kaart">
+    <h2>Mogelijke dubbele boekingen (${b.conflicten.length})</h2>
+    <p class="stil">Twee bevestigde events in dezelfde zaal op dezelfde dag die elkaar raken (inclusief 2 uur speling).</p>
+    ${tabel(b.conflicten, [['Datum', r => datum(r.datum)], ['Zaal', r => esc(r.zaal)], ['MICE-ids', r => esc(r.events.join(' + '))]], 'Geen conflicten gevonden.')}
+  </section>
+  <section class="kaart">
+    <h2>Onbekende status (${b.onbekende_status.length})</h2>
+    <p class="stil">Deze status kent de kalender niet en toont hij voor de zekerheid als “niet beschikbaar”. Voeg de status toe in <code>config.json</code> als dat niet klopt.</p>
+    ${tabel(b.onbekende_status, [['Datum', r => datum(r.datum)], ['Event', r => esc(r.naam)], ['Status', r => esc(r.status)], ['Zaal', r => esc(r.zalen.join(', '))]], 'Alle statussen zijn bekend.')}
+  </section>
+  ${b.zonder_tijd.length ? `<section class="kaart"><h2>Events zonder datum of tijd (${b.zonder_tijd.length})</h2><p class="stil">Deze events staan in een van de zalen, maar zonder tijd. Ze tellen niet mee.</p>${tabel(b.zonder_tijd, [['Event', r => esc(r.naam)], ['MICE-id', r => esc(r.id)]], '')}</section>` : ''}
+  <section class="kaart">
+    <h2>Controle</h2>
+    <p class="stil">Statussen en ruimtes zoals MICE ze doorgeeft, met het aantal events. Handig om te controleren of alles goed herkend wordt.</p>
+    <div class="blokken">
+      ${tabel(Object.entries(b.statussen), [['Status', r => esc(r[0])], ['Aantal', r => r[1]]], '–')}
+      ${tabel(Object.entries(b.ruimtes).sort((a, c) => c[1] - a[1]), [['Ruimte in MICE', r => esc(r[0])], ['Aantal', r => r[1]]], '–')}
+    </div>
+  </section>`;
+  document.getElementById('inhoud').hidden = false;
+  document.getElementById('login').hidden = true;
+}
+
+document.getElementById('login').onsubmit = async e => {
+  e.preventDefault();
+  const f = document.getElementById('fout'); f.textContent = 'Bezig…';
+  try {
+    const env = await (await fetch('data/beheer.enc.json', { cache: 'no-store' })).json();
+    const b = await ontsleutel(env, document.getElementById('ww').value);
+    try { sessionStorage.setItem('ww', document.getElementById('ww').value); } catch {}
+    f.textContent = ''; toon(b);
+  } catch { f.textContent = 'Wachtwoord klopt niet, of de gegevens konden niet geladen worden.'; }
+};
+try { const ww = sessionStorage.getItem('ww'); if (ww) { document.getElementById('ww').value = ww; document.getElementById('login').requestSubmit(); } } catch {}
+</script>
+</body>
+</html>

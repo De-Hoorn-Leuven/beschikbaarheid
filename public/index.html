@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Beschikbaarheid zalen · De Hoorn Leuven</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body>
+<header class="kop">
+  <div class="wrap">
+    <p class="merk">De Hoorn · Leuven</p>
+    <h1>Is uw zaal nog vrij?</h1>
+    <p class="intro">Kies een zaal en blader door de kalender. Klik op een datum om te zien welke dagdelen nog beschikbaar zijn.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="zaalkeuze" id="zaalkeuze" role="radiogroup" aria-label="Kies een zaal"></div>
+
+  <div class="kalenderkop">
+    <button class="nav" id="vorige" aria-label="Vorige maand">‹</button>
+    <h2 id="maand" aria-live="polite"></h2>
+    <button class="nav" id="volgende" aria-label="Volgende maand">›</button>
+  </div>
+
+  <div class="legende" aria-hidden="true">
+    <span><i class="sw v"></i>Beschikbaar</span>
+    <span><i class="sw d"></i>Deels beschikbaar</span>
+    <span><i class="sw o"></i>In optie</span>
+    <span><i class="sw b"></i>Niet beschikbaar</span>
+  </div>
+
+  <p class="volgorde" id="volgorde"></p>
+  <div class="raster" id="raster" role="grid"></div>
+
+  <section class="detail" id="detail" hidden aria-live="polite"></section>
+
+  <p class="voet" id="bijgewerkt"></p>
+  <p class="voet klein">Deze kalender is een indicatie. Een datum is pas vastgelegd na bevestiging door ons team. “In optie” betekent dat een andere klant de zaal voorlopig heeft vastgelegd; u kunt dan nog een tweede optie nemen.</p>
+</main>
+
+<script>
+const MAANDEN = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
+const DAGEN_KORT = ['ma','di','wo','do','vr','za','zo'];
+const LABEL = { v: 'Beschikbaar', d: 'Deels beschikbaar', o: 'In optie', b: 'Niet beschikbaar' };
+const DEEL_LABEL = { v: 'Vrij', o: 'In optie', b: 'Niet beschikbaar' };
+let data, zaal = 'alle', maand, gekozen = null;
+
+const pad = n => String(n).padStart(2, '0');
+const iso = (j, m, d) => `${j}-${pad(m + 1)}-${pad(d)}`;
+const leesbaar = d => {
+  const dt = new Date(d + 'T12:00:00');
+  return dt.toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+};
+
+function codes(d, z) { return data.dagen[d]?.[z] ?? 'v'.repeat(data.dagdelen.length); }
+function dagStatus(c) {
+  if (/^v+$/.test(c)) return 'v';
+  if (c.includes('v')) return 'd';
+  if (c.includes('o')) return 'o';
+  return 'b';
+}
+
+function zaalKnoppen() {
+  const el = document.getElementById('zaalkeuze');
+  const opties = [{ id: 'alle', naam: 'Alle zalen' }, ...data.zalen];
+  el.innerHTML = opties.map(z => `<button role="radio" aria-checked="${z.id === zaal}" data-z="${z.id}">${z.naam}</button>`).join('');
+  el.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    zaal = b.dataset.z; zaalKnoppen(); teken();
+    if (gekozen) toonDetail(gekozen);
+    try { localStorage.setItem('zaal', zaal); } catch {}
+  };
+}
+
+function teken() {
+  const [j, m] = maand;
+  document.getElementById('maand').textContent = `${MAANDEN[m]} ${j}`;
+  document.getElementById('volgorde').textContent = zaal === 'alle' ? `Balkjes van links naar rechts: ${data.zalen.map(z => z.naam).join(' · ')}` : '';
+  const eersteMaand = data.van.slice(0, 7), laatsteMaand = data.tot.slice(0, 7);
+  const huidig = `${j}-${pad(m + 1)}`;
+  document.getElementById('vorige').disabled = huidig <= eersteMaand;
+  document.getElementById('volgende').disabled = huidig >= laatsteMaand;
+
+  const r = document.getElementById('raster');
+  let h = DAGEN_KORT.map(d => `<div class="wd" role="columnheader">${d}</div>`).join('');
+  const start = (new Date(j, m, 1).getDay() + 6) % 7;
+  const aantal = new Date(j, m + 1, 0).getDate();
+  for (let i = 0; i < start; i++) h += '<div class="leeg"></div>';
+  for (let d = 1; d <= aantal; d++) {
+    const ds = iso(j, m, d);
+    if (ds < data.van || ds > data.tot) { h += `<div class="dag uit" aria-disabled="true"><span class="nr">${d}</span></div>`; continue; }
+    let inhoud, st, aria;
+    if (zaal === 'alle') {
+      const per = data.zalen.map(z => ({ z, s: dagStatus(codes(ds, z.id)) }));
+      inhoud = `<span class="balkjes">${per.map(p => `<i class="${p.s}" title="${p.z.naam}: ${LABEL[p.s]}"></i>`).join('')}</span>`;
+      st = per.every(p => p.s === 'v') ? 'v' : 'mix';
+      aria = per.map(p => `${p.z.naam}: ${LABEL[p.s]}`).join(', ');
+    } else {
+      st = dagStatus(codes(ds, zaal)); inhoud = ''; aria = LABEL[st];
+    }
+    h += `<button class="dag s-${st}${gekozen === ds ? ' gekozen' : ''}" data-d="${ds}" aria-label="${leesbaar(ds)}: ${aria}"><span class="nr">${d}</span>${inhoud}</button>`;
+  }
+  r.innerHTML = h;
+}
+
+function toonDetail(ds) {
+  gekozen = ds; teken();
+  const zalen = zaal === 'alle' ? data.zalen : data.zalen.filter(z => z.id === zaal);
+  const el = document.getElementById('detail');
+  const blok = zalen.map(z => {
+    const c = codes(ds, z.id), st = dagStatus(c);
+    const delen = data.dagdelen.map((dd, i) => `<li class="${c[i]}"><span>${dd.naam}<small>${dd.van}–${dd.tot}</small></span><b>${DEEL_LABEL[c[i]]}</b></li>`).join('');
+    const onderwerp = encodeURIComponent(`Beschikbaarheid ${z.naam} op ${leesbaar(ds)}`);
+    const acties = st === 'b' ? `<a class="knop sec" href="mailto:${data.links.email}?subject=${onderwerp}">Contacteer ons</a>`
+      : `<a class="knop" href="${data.links.aanvragen}" target="_blank" rel="noopener">Vraag deze datum aan</a><a class="knop sec" href="mailto:${data.links.email}?subject=${onderwerp}">Contacteer ons</a>`;
+    return `<article class="zaalblok"><header><h3>${z.naam}</h3><span class="tag ${st}">${LABEL[st]}</span></header><ul class="delen">${delen}</ul><div class="acties">${acties}</div></article>`;
+  }).join('');
+  el.innerHTML = `<h2>${leesbaar(ds)}</h2><div class="blokken">${blok}</div>`;
+  el.hidden = false;
+  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function start() {
+  try {
+    const r = await fetch('data/beschikbaarheid.json', { cache: 'no-store' });
+    data = await r.json();
+  } catch {
+    document.getElementById('raster').innerHTML = '<p class="fout">De kalender kon niet geladen worden. Probeer het later opnieuw of mail naar events@dehoorn.eu.</p>';
+    return;
+  }
+  try { const z = localStorage.getItem('zaal'); if (z && (z === 'alle' || data.zalen.some(x => x.id === z))) zaal = z; } catch {}
+  const p = new URLSearchParams(location.search).get('zaal');
+  if (p && data.zalen.some(x => x.id === p)) zaal = p;
+  maand = [+data.van.slice(0, 4), +data.van.slice(5, 7) - 1];
+  zaalKnoppen(); teken();
+  const b = new Date(data.bijgewerkt);
+  document.getElementById('bijgewerkt').textContent = `Laatst bijgewerkt: ${b.toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' })} om ${b.toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}`;
+  document.getElementById('vorige').onclick = () => { maand = maand[1] === 0 ? [maand[0] - 1, 11] : [maand[0], maand[1] - 1]; teken(); };
+  document.getElementById('volgende').onclick = () => { maand = maand[1] === 11 ? [maand[0] + 1, 0] : [maand[0], maand[1] + 1]; teken(); };
+  document.getElementById('raster').onclick = e => { const b = e.target.closest('button.dag'); if (b) toonDetail(b.dataset.d); };
+}
+start();
+</script>
+</body>
+</html>
