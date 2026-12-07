@@ -1,0 +1,46 @@
+name: Beschikbaarheid bijwerken
+
+on:
+  schedule:
+    # GitHub rekent in UTC. 07:00 en 08:00 UTC = 9u Brussel in de zomer resp. de winter.
+    - cron: '0 7 * * *'
+    - cron: '0 8 * * *'
+  workflow_dispatch: {}        # handmatig: Actions > Beschikbaarheid bijwerken > Run workflow
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  bouwen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Events ophalen uit MICE (enkel lezen) en kalender maken
+        run: node scripts/sync.mjs
+        env:
+          MICE_API_KEY: ${{ secrets.MICE_API_KEY }}
+          BEHEER_WACHTWOORD: ${{ secrets.BEHEER_WACHTWOORD }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publiceren:
+    needs: bouwen
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
